@@ -76,12 +76,14 @@ MQTT 브로커(개발): `docker compose -f deploy/docker-compose.yml up -d`
 | 앱 서버 | systemd `anbu-api` (uvicorn 127.0.0.1:8201, 경로 `/home/inno-hi/anbu-api`) |
 | 배치 타이머 | systemd 타이머 3종 — `anbu-etl`(매시 ETL) · `anbu-pipeline`(매일 가명처리·발행) · `anbu-retention`(매월 보존정책 적용) |
 | TLS | nginx + Let's Encrypt (`/etc/letsencrypt/live/dashddokddok.safe-hi.xyz/`) — `/opt/certbot/bin/certbot` 자동 갱신 |
-| MQTT 브로커 | Mosquitto — 8883/TLS(참여 대학 구독) · 1883(내부 발행 전용) |
+| MQTT 브로커 | Mosquitto — **8443/TLS(참여 대학 구독, 외부 공개)** · 8883/TLS(상단 방화벽 개방 시 예비) · 1883(내부 발행 전용) |
 | DB | 누적(accum) / 전송용(transfer) / 운영(ops) 3개 분리 |
 
 배포 절차(비밀번호는 환경변수로만 지정, 하드코딩 금지):
 ```bash
-rsync -az --delete --exclude .venv --exclude data ./ inno-hi@<서버>:/home/inno-hi/anbu-api/
+rsync -az --delete --exclude .venv --exclude data --exclude .env ./ inno-hi@<서버>:/home/inno-hi/anbu-api/
+# ⚠ --delete 사용 시 .env·data 제외는 필수 — 빠뜨리면 서버 비밀키·DB가 삭제된다
+
 ssh inno-hi@<서버> 'cd /home/inno-hi/anbu-api && SUDO_PW=<sudo 비밀번호> ANBU_ADMIN_PW=<admin 초기 비밀번호> bash deploy/remote_setup.sh'
 ssh inno-hi@<서버> 'cd /home/inno-hi/anbu-api && SUDO_PW=<sudo 비밀번호> MQTT_PUBLISHER_PW=<발행 계정 비밀번호> bash deploy/mosquitto/install_mosquitto.sh'
 ```
