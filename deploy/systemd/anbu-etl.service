@@ -1,0 +1,9 @@
+[Unit]
+Description=anbu 정기 배치 — 매시 ETL(점등 구간·상태 이력·무신호 추론, SFR-002)
+After=network.target
+
+[Service]
+Type=oneshot
+User=inno-hi
+WorkingDirectory=/home/inno-hi/anbu-api
+ExecStart=/home/inno-hi/anbu-api/deploy/run_batch.sh etl

@@ -19,6 +19,7 @@ build/
 *.db
 *.csv
 *.dump
+*.zip
 received.jsonl
 
 # OS/editor

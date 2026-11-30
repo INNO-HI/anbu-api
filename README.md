@@ -1,5 +1,7 @@
 # anbu-api
 
+[![CI](https://github.com/INNO-HI/anbu-api/actions/workflows/ci.yml/badge.svg)](https://github.com/INNO-HI/anbu-api/actions/workflows/ci.yml) · **라이브 서비스**: <https://dashddokddok.safe-hi.xyz>
+
 **제주 안부똑똑 데이터 관리·전송 체계** — IoT-LED 실증 데이터를 본교 서버에 누적 관리하고, 가명처리를 거쳐 참여 대학에 구독형(MQTT/TLS)으로 전송하며, 실시간 운영 대시보드로 확인하는 시스템.
 
 > 동국대학교 COSS사업단 발주 / 첨단분야(사물인터넷) 혁신융합대학(COSS) 사업
@@ -51,7 +53,7 @@ anbu create-user --username admin --role super_admin
 anbu serve                            # http://127.0.0.1:8000/dashboard
 ```
 
-테스트: `.venv/bin/python -m pytest` (41 tests)
+테스트: `.venv/bin/python -m pytest` (44 tests)
 
 산출물 생성:
 ```bash
@@ -64,6 +66,25 @@ anbu gen-acl --out deploy/mosquitto/config/acl
 ```
 
 MQTT 브로커(개발): `docker compose -f deploy/docker-compose.yml up -d`
+
+## 운영 배포
+
+운영 URL: **https://dashddokddok.safe-hi.xyz** — nginx가 TLS를 종단하고 uvicorn(127.0.0.1:8201)으로 프록시한다.
+
+| 구성 요소 | 내용 |
+|---|---|
+| 앱 서버 | systemd `anbu-api` (uvicorn 127.0.0.1:8201, 경로 `/home/inno-hi/anbu-api`) |
+| 배치 타이머 | systemd 타이머 3종 — `anbu-etl`(매시 ETL) · `anbu-pipeline`(매일 가명처리·발행) · `anbu-retention`(매월 보존정책 적용) |
+| TLS | nginx + Let's Encrypt (`/etc/letsencrypt/live/dashddokddok.safe-hi.xyz/`) — `/opt/certbot/bin/certbot` 자동 갱신 |
+| MQTT 브로커 | Mosquitto — 8883/TLS(참여 대학 구독) · 1883(내부 발행 전용) |
+| DB | 누적(accum) / 전송용(transfer) / 운영(ops) 3개 분리 |
+
+배포 절차(비밀번호는 환경변수로만 지정, 하드코딩 금지):
+```bash
+rsync -az --delete --exclude .venv --exclude data ./ inno-hi@<서버>:/home/inno-hi/anbu-api/
+ssh inno-hi@<서버> 'cd /home/inno-hi/anbu-api && SUDO_PW=<sudo 비밀번호> ANBU_ADMIN_PW=<admin 초기 비밀번호> bash deploy/remote_setup.sh'
+ssh inno-hi@<서버> 'cd /home/inno-hi/anbu-api && SUDO_PW=<sudo 비밀번호> MQTT_PUBLISHER_PW=<발행 계정 비밀번호> bash deploy/mosquitto/install_mosquitto.sh'
+```
 
 ## 리포지토리 구성
 
@@ -80,7 +101,7 @@ MQTT 브로커(개발): `docker compose -f deploy/docker-compose.yml up -d`
 │   ├── diagnostics/        # SFR-001 │ dictionary/ SFR-003 │ ami/       SFR-009
 │   ├── freetext/           # SFR-010 │ api/        SFR-005/007
 │   ├── seed.py             # 합성 데이터(개발 전용) │ cli.py  운영 CLI
-└── tests/                  # 모듈별 41개 테스트(in-memory sqlite)
+└── tests/                  # 모듈별 44개 테스트(in-memory sqlite)
 ```
 
 ## 보안·컴플라이언스 원칙(과업지시서 공통사항)

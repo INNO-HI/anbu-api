@@ -1,0 +1,9 @@
+[Unit]
+Description=certbot renew 일일 타이머(매일 03:30, 꺼져 있던 시간분 보충 실행)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

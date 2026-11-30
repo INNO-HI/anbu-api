@@ -1,0 +1,9 @@
+[Unit]
+Description=anbu 정기 배치 — 월 1회 보존 정책 적용(보존정책서 참조)
+After=network.target
+
+[Service]
+Type=oneshot
+User=inno-hi
+WorkingDirectory=/home/inno-hi/anbu-api
+ExecStart=/home/inno-hi/anbu-api/deploy/run_batch.sh retention

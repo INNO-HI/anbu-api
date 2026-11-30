@@ -164,3 +164,13 @@ def test_dashboard_page_served(client):
     res = client.get("/dashboard")
     assert res.status_code == 200
     assert "운영 대시보드" in res.text
+
+
+def test_healthz(client):
+    """헬스체크 — 인증 없이 200, 버전과 3개 DB 모두 ok."""
+    res = client.get("/healthz")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "ok"
+    assert body["version"]
+    assert body["db"] == {"accum": "ok", "transfer": "ok", "ops": "ok"}

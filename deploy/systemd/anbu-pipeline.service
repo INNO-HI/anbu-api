@@ -1,0 +1,9 @@
+[Unit]
+Description=anbu 정기 배치 — 일 1회 가명처리 재구축(SFR-004) + 구독 발행(SFR-006, 실발행)
+After=network.target
+
+[Service]
+Type=oneshot
+User=inno-hi
+WorkingDirectory=/home/inno-hi/anbu-api
+ExecStart=/home/inno-hi/anbu-api/deploy/run_batch.sh pipeline

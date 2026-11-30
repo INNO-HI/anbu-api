@@ -1,0 +1,10 @@
+[Unit]
+Description=certbot renew (venv /opt/certbot — apt certbot 깨짐 대체)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# 갱신 성공 시 /etc/letsencrypt/renewal-hooks/deploy/ 의 hook이 자동 실행되어
+# nginx·mosquitto에 새 인증서가 반영된다.
+ExecStart=/opt/certbot/bin/certbot renew --quiet

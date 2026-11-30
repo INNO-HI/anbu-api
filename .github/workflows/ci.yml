@@ -1,0 +1,29 @@
+# anbu-api CI — main 브랜치 push/PR 시 Python 3.10/3.11 매트릭스로 전체 테스트 실행
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: 의존성 설치
+        run: |
+          pip install -r requirements.txt
+          pip install -e . --no-deps
+
+      - name: 테스트 실행
+        run: python -m pytest

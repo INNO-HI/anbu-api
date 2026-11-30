@@ -8,11 +8,13 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.templating import Jinja2Templates
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from anbu_api import __version__
 from anbu_api.api import deps
 from anbu_api.api.auth import authenticate, create_token
 from anbu_api.api.routers import admin, dashboard, data, public
@@ -25,7 +27,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="anbu-api",
         description="제주 안부똑똑 데이터 관리·전송 체계 — 운영 대시보드·관리 API",
-        version="0.1.0",
+        version=__version__,
     )
     app.include_router(dashboard.router)
     app.include_router(data.router)
@@ -47,6 +49,26 @@ def create_app() -> FastAPI:
             "token_type": "bearer",
             "role": user.role,
         }
+
+    @app.get("/healthz")
+    def healthz(
+        accum: Session = Depends(deps.accum_db),
+        transfer: Session = Depends(deps.transfer_db),
+        ops: Session = Depends(deps.ops_db),
+    ):
+        """헬스체크(인증 불필요) — 3개 DB 연결을 SELECT 1로 점검한다."""
+        db = {}
+        for name, session in (("accum", accum), ("transfer", transfer), ("ops", ops)):
+            try:
+                session.execute(text("SELECT 1"))
+                db[name] = "ok"
+            except Exception:  # noqa: BLE001 — DB 종류별 예외를 모두 degraded로 처리
+                db[name] = "error"
+        status = "ok" if all(v == "ok" for v in db.values()) else "degraded"
+        body = {"status": status, "version": __version__, "db": db}
+        if status != "ok":
+            return JSONResponse(status_code=503, content=body)
+        return body
 
     @app.get("/", include_in_schema=False)
     def root() -> RedirectResponse:

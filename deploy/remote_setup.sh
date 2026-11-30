@@ -99,4 +99,13 @@ fi
 
 echo "### 9. 로컬 검증"
 curl -sk -o /dev/null -w "https 로컬 응답: %{http_code}\n" https://127.0.0.1/dashboard || true
+
+echo "### 10. 정기 배치 타이머"
+# 운영매뉴얼 2장(매시 ETL / 매일 05:30 가명처리·발행 / 매월 1일 06:00 보존)을 systemd 타이머로 등록.
+chmod +x deploy/run_batch.sh
+sudo_do cp deploy/systemd/anbu-*.service deploy/systemd/anbu-*.timer /etc/systemd/system/
+sudo_do systemctl daemon-reload
+sudo_do systemctl enable --now anbu-etl.timer anbu-pipeline.timer anbu-retention.timer
+sudo_do systemctl list-timers --no-pager 'anbu-*' || true
+
 echo "### 배포 완료"

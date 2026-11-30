@@ -1,0 +1,9 @@
+[Unit]
+Description=anbu 보존 정책 월간 타이머(매월 1일 06:00)
+
+[Timer]
+OnCalendar=*-*-01 06:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
