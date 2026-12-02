@@ -164,6 +164,8 @@ def test_dashboard_page_served(client):
     res = client.get("/dashboard")
     assert res.status_code == 200
     assert "운영 대시보드" in res.text
+    assert "참여 대학 관리" in res.text  # 관리자 탭(권한별 노출은 클라이언트 JS)
+    assert "새 참여 대학 등록" in res.text
 
 
 def test_healthz(client):

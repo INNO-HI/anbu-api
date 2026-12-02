@@ -96,6 +96,19 @@
   .step .n { width: 28px; height: 28px; border-radius: 999px; background: var(--accent); color: #fff;
              display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
   .step .t strong { color: var(--ink); }
+
+  /* 참여 대학 관리 */
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+           padding: 18px 20px; margin-bottom: 16px; }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) auto;
+               gap: 10px; align-items: end; }
+  .form-grid label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 4px; }
+  .form-grid input { width: 100%; }
+  .keybox { border: 1.5px solid var(--warn); background: color-mix(in srgb, var(--warn) 8%, var(--surface));
+            border-radius: 10px; padding: 14px 16px; margin-top: 14px; }
+  .keybox .kv { font: 600 14px/1.8 "SFMono-Regular", Menlo, Consolas, monospace; word-break: break-all; }
+  .keybox .warn-text { color: var(--warn); font-size: 12.5px; font-weight: 600; }
+  .badge-on { color: var(--ok); } .badge-off { color: var(--ink-3); }
 </style>
 </head>
 <body>
@@ -103,6 +116,7 @@
   <h1>제주 안부똑똑</h1>
   <nav class="tabs">
     <button id="tab-ops-btn" class="active" data-view="ops">운영 현황</button>
+    <button id="tab-univ-btn" data-view="univ" class="hidden">참여 대학 관리</button>
     <button id="tab-guide-btn" data-view="guide">이용안내</button>
   </nav>
   <div class="right">
@@ -140,6 +154,35 @@
     <h2>데이터 제공 실적 (참여 대학 구독 수신)</h2>
     <div id="receipts" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;"></div>
     <table id="receipts-table" style="margin-top:10px;"><thead><tr><th>참여 대학</th><th class="num">누적 수신 건수</th><th class="num">수신 확인 횟수</th><th>마지막 수신</th></tr></thead><tbody></tbody></table>
+  </div>
+</section>
+
+<!-- ===================== 참여 대학 관리 (admin 이상) ===================== -->
+<section id="view-univ" class="hidden">
+  <div class="panel">
+    <h2 style="margin-top:0">새 참여 대학 등록</h2>
+    <p class="muted" style="font-size:12.5px">등록하면 수신 확인용 <b>client_key</b>가 발급됩니다(아래에 <b>딱 한 번만</b> 표시).
+      브로커 수신 계정(비밀번호)은 등록 후 서버 운영자가 발급해 권한(ACL)에 반영합니다.</p>
+    <form id="univ-form" class="form-grid">
+      <div><label>대학명</label><input name="university" placeholder="OO대학교" required></div>
+      <div><label>client_id (영문·숫자·밑줄)</label><input name="client_id" placeholder="univ_oo" pattern="[a-zA-Z0-9_\-]{3,50}" required></div>
+      <div><label>구독 토픽 범위</label><input name="topic_pattern" value="anbu/#" required></div>
+      <button type="submit" class="act">등록</button>
+    </form>
+    <div class="error" id="univ-error"></div>
+    <div id="univ-keybox" class="keybox hidden">
+      <div class="warn-text">⚠️ 아래 client_key는 지금 한 번만 표시됩니다 — 복사해 안전한 경로로 대학에 전달하세요.</div>
+      <div class="kv">client_id&nbsp;&nbsp;: <span id="key-cid"></span></div>
+      <div class="kv">client_key : <span id="key-val"></span></div>
+      <button id="key-copy" class="ghost" style="margin-top:8px">클립보드에 복사</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">등록된 참여 대학</h2>
+    <table id="univ-table"><thead><tr><th>대학명</th><th>client_id</th><th>구독 토픽</th><th>상태</th></tr></thead><tbody></tbody></table>
+    <p class="muted" style="font-size:12px;margin-bottom:0">등록 후 다음 단계: ① 서버 운영자가 브로커 계정 발급(mosquitto_passwd)
+      ② 권한 반영(<code style="font-size:11px">anbu gen-acl</code>) ③ 접속 정보를 대학에 전달 — 자세한 절차는 사용설명서 5장 참조.</p>
   </div>
 </section>
 
@@ -222,16 +265,27 @@ Content-Type: application/json
 const $ = (sel) => document.querySelector(sel);
 let token = sessionStorage.getItem("anbu_token");
 
+/* ---------- 역할(JWT payload에서 판독) ---------- */
+function roleFromToken() {
+  if (!token) return null;
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(decodeURIComponent(escape(atob(payload)))).role || null;
+  } catch (e) { return null; }
+}
+function isManager() { return ["admin", "super_admin"].includes(roleFromToken()); }
+
 /* ---------- 탭 전환 ---------- */
 function showView(name) {
-  const ops = name === "ops";
-  $("#view-ops").classList.toggle("hidden", !ops);
-  $("#view-guide").classList.toggle("hidden", ops);
-  $("#tab-ops-btn").classList.toggle("active", ops);
-  $("#tab-guide-btn").classList.toggle("active", !ops);
-  // 운영 현황 전용 버튼은 로그인 상태 + ops 탭일 때만
-  $("#refresh").classList.toggle("hidden", !(ops && token));
-  $("#logout").classList.toggle("hidden", !(ops && token));
+  if (name === "univ" && !isManager()) name = "ops";  // 권한 없으면 운영 현황으로
+  for (const v of ["ops", "univ", "guide"]) {
+    $(`#view-${v}`).classList.toggle("hidden", v !== name);
+    $(`#tab-${v}-btn`).classList.toggle("active", v === name);
+  }
+  $("#tab-univ-btn").classList.toggle("hidden", !isManager());  // admin 이상만 노출
+  $("#refresh").classList.toggle("hidden", !(name === "ops" && token));
+  $("#logout").classList.toggle("hidden", !token);
+  if (name === "univ") renderUniv();
   location.hash = name;
 }
 document.querySelectorAll("nav.tabs button").forEach(b =>
@@ -251,8 +305,49 @@ function logout() {
   $("#login").classList.remove("hidden");
   $("#refresh").classList.add("hidden");
   $("#logout").classList.add("hidden");
+  $("#tab-univ-btn").classList.add("hidden");
+  $("#univ-keybox").classList.add("hidden");
   $("#who").textContent = "";
 }
+
+/* ---------- 참여 대학 관리 (admin 이상) ---------- */
+async function renderUniv() {
+  const subs = await api("/api/admin/subscriptions");
+  $("#univ-table tbody").innerHTML = subs.map(s =>
+    `<tr><td>${s.university}</td><td><code style="font-size:12px">${s.client_id}</code></td>` +
+    `<td class="muted">${s.topic_pattern}</td>` +
+    `<td class="${s.active ? "badge-on" : "badge-off"}">${s.active ? "활성" : "비활성"}</td></tr>`
+  ).join("") || `<tr><td colspan="4" class="muted">등록된 참여 대학이 없습니다</td></tr>`;
+}
+
+$("#univ-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#univ-error").textContent = "";
+  $("#univ-keybox").classList.add("hidden");
+  const form = new FormData(e.target);
+  const res = await fetch("/api/admin/subscriptions", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify(Object.fromEntries(form)),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    $("#univ-error").textContent = data.detail || "등록 실패 — 입력값을 확인하세요";
+    return;
+  }
+  $("#key-cid").textContent = data.client_id;
+  $("#key-val").textContent = data.client_key;
+  $("#univ-keybox").classList.remove("hidden");
+  e.target.reset();
+  e.target.topic_pattern.value = "anbu/#";
+  await renderUniv();
+});
+
+$("#key-copy").addEventListener("click", async () => {
+  const text = `client_id: ${$("#key-cid").textContent}\nclient_key: ${$("#key-val").textContent}`;
+  try { await navigator.clipboard.writeText(text); $("#key-copy").textContent = "복사됨 ✓"; }
+  catch (e) { $("#key-copy").textContent = "복사 실패 — 직접 선택해 복사하세요"; }
+});
 
 function tile(label, value, meta) {
   return `<div class="tile"><div class="label">${label}</div>` +
@@ -322,6 +417,7 @@ $("#login-form").addEventListener("submit", async (e) => {
   sessionStorage.setItem("anbu_token", token);
   $("#who").textContent = form.get("username") + " (" + data.role + ")";
   await enterApp();
+  showView("ops");  // 권한에 맞춰 탭(참여 대학 관리) 노출 갱신
 });
 $("#logout").addEventListener("click", () => { logout(); showView("ops"); });
 $("#refresh").addEventListener("click", render);
@@ -329,8 +425,8 @@ $("#refresh").addEventListener("click", render);
 /* ---------- 초기 화면 ---------- */
 (async () => {
   if (token) { try { await enterApp(); } catch (e) {} }
-  const initial = location.hash === "#guide" ? "guide" : "ops";
-  showView(initial);
+  const hash = location.hash.replace("#", "");
+  showView(["guide", "univ"].includes(hash) ? hash : "ops");
 })();
 </script>
 </body>

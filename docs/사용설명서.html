@@ -136,14 +136,15 @@
 <h2 class="pb">5. 참여 대학 등록하기 <span class="note">(일반 관리자 이상)</span></h2>
 <p>새 대학이 데이터를 받게 하려면 <strong>① 구독 등록 → ② 전달</strong>, 두 단계면 됩니다.</p>
 
-<h3>① 구독 등록</h3>
-<p>관리 API로 등록합니다(운영팀에 요청하셔도 됩니다).</p>
-<pre><span class="c"># &lt;토큰&gt;은 로그인 API(POST /api/token)로 발급받습니다</span>
-curl -X POST https://dashddokddok.safe-hi.xyz/api/admin/subscriptions \
-  -H "Authorization: Bearer &lt;토큰&gt;" -H "Content-Type: application/json" \
-  -d '{"university":"OO대학교", "client_id":"univ_oo", "topic_pattern":"anbu/#"}'</pre>
-<div class="warn">응답으로 나오는 <strong>client_key는 이때 딱 한 번만 표시</strong>됩니다. 꼭 복사해 두세요.
-이후 서버 운영자가 수신용 계정(브로커 비밀번호)을 발급하고 권한을 반영합니다.</div>
+<h3>① 구독 등록 — 대시보드에서 바로</h3>
+<ol>
+  <li><strong>일반 관리자 이상</strong> 계정으로 로그인하면 상단에 <strong>[참여 대학 관리]</strong> 탭이 나타납니다.</li>
+  <li>탭에서 <strong>대학명 / client_id / 구독 토픽 범위</strong>(기본 <code>anbu/#</code>)를 입력하고 [등록]을 누릅니다.</li>
+  <li>화면에 <strong>client_key가 딱 한 번만 표시</strong>됩니다 — [클립보드에 복사] 버튼으로 복사해 안전하게 보관하세요.</li>
+  <li>같은 화면 아래 <strong>등록된 참여 대학</strong> 목록에서 현황을 확인할 수 있습니다.</li>
+</ol>
+<div class="warn">등록 후 서버 운영자가 수신용 계정(브로커 비밀번호)을 발급하고 권한을 반영합니다.<br>
+<span class="note">참고: 화면 대신 관리 API(<code>POST /api/admin/subscriptions</code>)로도 동일하게 등록할 수 있습니다.</span></div>
 
 <h3>② 대학에 전달할 것 (체크리스트)</h3>
 <ul class="check">
